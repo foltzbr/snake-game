@@ -1,28 +1,31 @@
-# snake-game
+Português | [English](README.en.md) | [Español](README.es.md)
 
-retro snake in one single html file. no libs, no assets, no bullshit.
+# Snake
 
-## play
+<img src="demo.gif" alt="Snake rodando no celular" align="right" width="240">
 
-open `index.html` in any browser. that's it.
+O snake clássico num arquivo HTML só. Sem biblioteca, sem imagem, sem enrolação.
 
-## controls
+**[Jogar agora](https://foltzbr.github.io/snake-game/)**
 
-| key | does |
-|---|---|
-| arrows / wasd | move |
-| space | pause |
-| enter | restart |
-| m | mute |
+## Como jogar
 
-touch works too, swipe to steer.
+| No computador | No celular | Faz |
+|---|---|---|
+| setas ou WASD | setas na tela ou deslizar o dedo | mover |
+| espaço | sair da aba | pausar |
+| enter | botão na tela | recomeçar |
+| M | botão de som | silenciar |
 
-## stuff inside
+## O que tem dentro
 
-- speeds up every 50 points
-- best score saved in the browser
-- beeps made with webaudio, zero audio files
+- Acelera a cada 50 pontos.
+- Recorde salvo no navegador, com aviso quando você bate o seu.
+- Botão para compartilhar a pontuação.
+- Pausa sozinho quando você sai da tela.
 
-## license
+<br clear="right">
 
-MIT — see [LICENSE](LICENSE)
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).

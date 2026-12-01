@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0d1117">
 <title>Snake — Foltz</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -44,6 +45,28 @@
     padding: 10px 26px; border-radius: 8px; cursor: pointer;
   }
   footer { margin-top: 12px; font-size: 11px; color: #484f58; letter-spacing: 1px; }
+  footer a { color: #7d8590; }
+  #overlay .actions { display: flex; gap: 10px; }
+  #overlay #ovShare { background: transparent; color: #39d353; border: 1px solid #39d353; }
+  #overlay #ovShare[hidden] { display: none; }
+  #pad { display: none; grid-template-columns: repeat(3, 68px); grid-template-rows: repeat(2, 56px); gap: 8px; justify-content: center; margin-top: 12px; }
+  #pad button {
+    background: #161b22; color: #39d353; border: 1px solid #21262d; border-radius: 12px;
+    font: inherit; font-size: 22px; font-weight: 800; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  #pad button:active { background: #39d353; color: #04120a; }
+  #pad [data-d="up"] { grid-column: 2; grid-row: 1; }
+  #pad [data-d="left"] { grid-column: 1; grid-row: 2; }
+  #pad [data-d="down"] { grid-column: 2; grid-row: 2; }
+  #pad [data-d="right"] { grid-column: 3; grid-row: 2; }
+  @media (pointer: coarse), (max-width: 600px) {
+    #pad { display: grid; }
+    .wrap { padding: 8px; }
+    .hud { margin: 8px 0; }
+    canvas { width: min(92vw, 480px, calc(100vh - 290px)); width: min(92vw, 480px, calc(100dvh - 290px)); max-height: none; }
+    footer .keys { display: none; }
+    #mute { top: 6px; right: 6px; }
+  }
   #mute {
     position: fixed; top: 14px; right: 14px; background: #161b22; color: #7d8590;
     border: 1px solid #21262d; border-radius: 8px; font-size: 16px;
@@ -65,10 +88,16 @@
     <div id="overlay">
       <div class="big" id="ovTitle">SNAKE</div>
       <div class="dim" id="ovSub">arrows / wasd to move</div>
-      <button id="ovBtn">START</button>
+      <div class="actions"><button id="ovBtn">START</button><button id="ovShare" hidden>SHARE</button></div>
     </div>
   </div>
-  <footer>arrows · wasd · space = pause · enter = restart</footer>
+  <div id="pad" aria-label="direction pad">
+    <button data-d="up" aria-label="up">&#9650;</button>
+    <button data-d="left" aria-label="left">&#9664;</button>
+    <button data-d="down" aria-label="down">&#9660;</button>
+    <button data-d="right" aria-label="right">&#9654;</button>
+  </div>
+  <footer><span class="keys">arrows / wasd, space = pause, enter = restart<br></span>more: <a href="../tic-tac-toe/">tic-tac-toe</a> / <a href="../adivinhe-o-jogador/">guess the player</a></footer>
 </div>
 <script>
 "use strict";
@@ -83,6 +112,8 @@ const ovTitle = document.getElementById("ovTitle");
 const ovSub = document.getElementById("ovSub");
 const ovBtn = document.getElementById("ovBtn");
 const muteBtn = document.getElementById("mute");
+const ovShare = document.getElementById("ovShare");
+let record = 0;
 
 let snake, dir, dirQueue, food, score, best, level, timer, state, muted;
 try { best = parseInt(localStorage.getItem("fz_snake_best"), 10) || 0; }
@@ -152,6 +183,7 @@ function loop() {
 function start() {
   clearTimeout(timer);
   reset();
+  record = best;
   state = "play";
   overlay.classList.add("hidden");
   draw();
@@ -161,12 +193,16 @@ function die() {
   state = "over";
   clearTimeout(timer);
   beep(150, 0.3);
-  showOverlay("WASTED", "score " + score + " · best " + best, "RETRY");
+  const beaten = score > record;
+  if (score > best) best = score;
+  elBest.textContent = String(best);
+  try { localStorage.setItem("fz_snake_best", String(best)); } catch (e) {}
+  showOverlay(beaten ? "NEW BEST" : "WASTED", "score " + score + " / best " + best, "RETRY", true);
 }
 function win() {
   state = "over";
   clearTimeout(timer);
-  showOverlay("MAXED", "board cleared · " + score, "RETRY");
+  showOverlay("MAXED", "board cleared / " + score, "RETRY", true);
 }
 function togglePause() {
   if (state === "play") {
@@ -177,9 +213,17 @@ function togglePause() {
     loop();
   }
 }
-function showOverlay(title, sub, btn) {
+function showOverlay(title, sub, btn, share) {
   ovTitle.textContent = title; ovSub.textContent = sub; ovBtn.textContent = btn;
+  ovShare.hidden = !share; ovShare.textContent = "SHARE";
   overlay.classList.remove("hidden");
+}
+async function share() {
+  const text = "I scored " + score + " on Foltz Snake. Beat that: https://foltzbr.github.io/snake-game/";
+  try {
+    if (navigator.share) await navigator.share({ text });
+    else { await navigator.clipboard.writeText(text); ovShare.textContent = "COPIED"; }
+  } catch (e) {}
 }
 const bg = document.createElement("canvas");
 bg.width = cv.width; bg.height = cv.height;
@@ -225,6 +269,13 @@ const KEYS = {
   ArrowLeft: { x: -1, y: 0 }, KeyA: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 }, KeyD: { x: 1, y: 0 }
 };
+function steer(d) {
+  if (state === "pause") togglePause();
+  else if (state !== "play") { start(); }
+  const last = dirQueue.length ? dirQueue[dirQueue.length - 1] : dir;
+  if ((d.x !== -last.x || d.y !== -last.y) && (d.x !== last.x || d.y !== last.y) && dirQueue.length < 3)
+    dirQueue.push(d);
+}
 document.addEventListener("keydown", e => {
   if (e.code === "Space") { e.preventDefault(); togglePause(); return; }
   if (e.code === "Enter") { start(); return; }
@@ -232,27 +283,29 @@ document.addEventListener("keydown", e => {
   const d = KEYS[e.code];
   if (!d) return;
   e.preventDefault();
-  if (state !== "play") { start(); dirQueue.push(d); return; }
-  const last = dirQueue.length ? dirQueue[dirQueue.length - 1] : dir;
-  if ((d.x !== -last.x || d.y !== -last.y) && (d.x !== last.x || d.y !== last.y) && dirQueue.length < 3)
-    dirQueue.push(d);
+  steer(d);
+});
+const NAMES = { up: KEYS.ArrowUp, down: KEYS.ArrowDown, left: KEYS.ArrowLeft, right: KEYS.ArrowRight };
+document.querySelectorAll("#pad button").forEach(button => {
+  button.addEventListener("pointerdown", e => { e.preventDefault(); steer(NAMES[button.dataset.d]); });
 });
 let tx = 0, ty = 0;
-cv.addEventListener("touchstart", e => {
+const stage = document.getElementById("stage");
+stage.addEventListener("touchstart", e => {
   const t = e.changedTouches[0]; tx = t.clientX; ty = t.clientY;
-  if (state !== "play" && state !== "pause") start();
 }, { passive: true });
-cv.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
-cv.addEventListener("touchend", e => {
+stage.addEventListener("touchmove", e => {
+  e.preventDefault();
   const t = e.changedTouches[0];
   const dx = t.clientX - tx, dy = t.clientY - ty;
   if (Math.hypot(dx, dy) < 24) return;
-  const d = Math.abs(dx) > Math.abs(dy)
-    ? { x: dx > 0 ? 1 : -1, y: 0 }
-    : { x: 0, y: dy > 0 ? 1 : -1 };
-  const last = dirQueue.length ? dirQueue[dirQueue.length - 1] : dir;
-  if ((d.x !== -last.x || d.y !== -last.y) && dirQueue.length < 3) dirQueue.push(d);
+  tx = t.clientX; ty = t.clientY;
+  steer(Math.abs(dx) > Math.abs(dy) ? { x: dx > 0 ? 1 : -1, y: 0 } : { x: 0, y: dy > 0 ? 1 : -1 });
+}, { passive: false });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && state === "play") togglePause();
 });
+ovShare.addEventListener("click", share);
 function toggleMute() {
   muted = !muted;
   muteBtn.style.opacity = muted ? "0.35" : "1";
